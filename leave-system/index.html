@@ -80,7 +80,7 @@ fieldset:disabled{opacity:.55}fieldset:disabled .hint{color:var(--muted)}
       <p class="breakdown-title">ملخص تأثير الإجازة على رصيدك</p>
       <div class="breakdown-grid">
         <div class="breakdown-item"><span>إجمالي الاستحقاق السنوي</span><strong id="sumAllowance">—</strong></div>
-        <div class="breakdown-item"><span>المستخدم والمعتمد</span><strong id="sumUsed">—</strong></div>
+        <div class="breakdown-item"><span>المستخدم والمحجوز</span><strong id="sumUsed">—</strong></div>
         <div class="breakdown-item"><span>مدة الإجازة المطلوبة</span><strong id="sumRequested">—</strong></div>
         <div class="breakdown-item total"><span>المتبقي بعد اعتماد الطلب</span><strong id="sumAfter">—</strong></div>
       </div>
@@ -183,7 +183,7 @@ function renderBalance(data) {
   $('balancePanel').hidden = false;
   $('yearLabel').textContent = 'عام ' + data.year;
   updateBalanceBar();
-  $('used').textContent = 'استخدمتِ ' + data.approved + ' من ' + data.allowance + ' أيام';
+  $('used').textContent = 'استخدمتِ أو حُجز لكِ ' + data.committed + ' من ' + data.allowance + ' أيام';
   updateBalanceBreakdown();
   if (data.pending > 0) {
     $('pendingHint').textContent = 'طلبات قيد المراجعة: ' + data.pending + ' يومًا. لا تُخصم من الرصيد إلا بعد الاعتماد.';
@@ -276,13 +276,13 @@ function updateBalanceBreakdown() {
   if (!balance || days === null) { panel.hidden = true; return; }
   const after = balance.remaining - days;
   $('sumAllowance').textContent = balance.allowance + ' يوم';
-  $('sumUsed').textContent = balance.approved + ' يوم';
+  $('sumUsed').textContent = balance.committed + ' يوم';
   $('sumRequested').textContent = days + ' يوم';
   $('sumAfter').textContent = Math.max(0, after) + ' يوم';
   $('sumAfter').style.color = after < 0 ? '#b42318' : 'var(--ink)';
   $('sumNote').textContent = after < 0
     ? 'الطلب يتجاوز رصيدك المتاح بمقدار ' + Math.abs(after) + ' يوم. قللي مدة الإجازة أو تواصلي مع الإدارة.'
-    : 'بعد اعتماد الطلب، سيتبقى لكِ ' + after + ' يوم من إجمالي ' + balance.allowance + ' أيام. الطلبات قيد المراجعة لا تخصم من الرصيد، والخصم يتم بعد الاعتماد فقط.';
+    : 'بعد اعتماد الطلب، سيتبقى لكِ ' + after + ' يوم من إجمالي ' + balance.allowance + ' أيام. الطلبات قيد المراجعة محجوزة من الرصيد، وتعود الأيام تلقائيًا في حالة رفض الطلب.';
   panel.hidden = false;
   updateBalanceBar();
   updateSubmitState();
