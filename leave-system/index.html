@@ -59,16 +59,6 @@ select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f
       <div class="track"><div class="fill" id="progress"></div></div>
       <p class="hint" id="pendingHint" hidden></p>
     </section>
-    <section class="balance-breakdown" id="balanceBreakdown" aria-live="polite" hidden>
-      <p class="breakdown-title">ملخص تأثير الإجازة على رصيدك</p>
-      <div class="breakdown-grid">
-        <div class="breakdown-item"><span>إجمالي الاستحقاق السنوي</span><strong id="sumAllowance">—</strong></div>
-        <div class="breakdown-item"><span>المستخدم والمعتمد</span><strong id="sumUsed">—</strong></div>
-        <div class="breakdown-item"><span>مدة الإجازة المطلوبة</span><strong id="sumRequested">—</strong></div>
-        <div class="breakdown-item total"><span>المتبقي بعد اعتماد الطلب</span><strong id="sumAfter">—</strong></div>
-      </div>
-      <p class="breakdown-note" id="sumNote">هذا تقدير للرصيد بعد اعتماد الطلب. لا يتم خصم الأيام إلا بعد موافقة الإدارة.</p>
-    </section>
     <form id="leaveForm" autocomplete="off">
       <div class="field"><label for="employee">اسم الموظفة</label><select id="employee" name="employee" required><option value="">اختاري اسم الموظفة</option></select></div>
       <div class="field"><label for="branch">الفرع</label><select id="branch" name="branch" required><option value="">اختاري الفرع</option><option value="فرع الحسيني">فرع الحسيني</option><option value="فرع طه حسين">فرع طه حسين</option><option value="فرع ابن الخصيب">فرع ابن الخصيب</option></select></div>
@@ -81,6 +71,17 @@ select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f
       <p class="hint" id="daysHint"></p>
       <div class="field"><label for="reason">سبب طلب الإجازة</label><input id="reason" name="reason" type="text" maxlength="250" required placeholder="اكتبي سبب طلب الإجازة"></div>
       <div class="field"><label for="pin">الرمز السري (4 أرقام)</label><input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="off" required placeholder="••••"><div class="hint">الرمز خاص بكل موظفة. لا تشاركيه مع أي شخص.</div></div>
+    <section class="balance-breakdown" id="balanceBreakdown" aria-live="polite" hidden>
+      <p class="breakdown-title">ملخص تأثير الإجازة على رصيدك</p>
+      <div class="breakdown-grid">
+        <div class="breakdown-item"><span>إجمالي الاستحقاق السنوي</span><strong id="sumAllowance">—</strong></div>
+        <div class="breakdown-item"><span>المستخدم والمعتمد</span><strong id="sumUsed">—</strong></div>
+        <div class="breakdown-item"><span>مدة الإجازة المطلوبة</span><strong id="sumRequested">—</strong></div>
+        <div class="breakdown-item total"><span>المتبقي بعد اعتماد الطلب</span><strong id="sumAfter">—</strong></div>
+      </div>
+      <p class="breakdown-note" id="sumNote">هذا تقدير للرصيد بعد اعتماد الطلب. لا يتم خصم الأيام إلا بعد موافقة الإدارة.</p>
+    </section>
+
       <input type="hidden" name="requestId" id="requestId">
       <button class="primary" id="submitBtn" type="submit" disabled>إرسال طلب الإجازة</button>
       <p class="error" id="message" role="alert" aria-live="assertive" hidden></p>
@@ -205,12 +206,22 @@ function loadBalance() {
     showError(err.message || 'تعذر الاتصال بنظام الإجازات.');
   });
 }
+function countChargeableLeaveDays(startValue, endValue) {
+  const [sy, sm, sd] = startValue.split('-').map(Number);
+  const [ey, em, ed] = endValue.split('-').map(Number);
+  const cursor = new Date(Date.UTC(sy, sm - 1, sd));
+  const end = Date.UTC(ey, em - 1, ed);
+  let count = 0;
+  while (cursor.getTime() <= end) {
+    if (cursor.getUTCDay() !== 5) count++;
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return count;
+}
 function selectedLeaveDays() {
   const a = $('startDate').value, b = $('endDate').value;
-  if (!a || !b) return null;
-  const start = new Date(a + 'T12:00:00'), end = new Date(b + 'T12:00:00');
-  if (end < start || start.getFullYear() !== end.getFullYear()) return null;
-  return Math.round((end - start) / 86400000) + 1;
+  if (!a || !b || b < a || a.slice(0, 4) !== b.slice(0, 4)) return null;
+  return countChargeableLeaveDays(a, b);
 }
 function updateBalanceBreakdown() {
   const panel = $('balanceBreakdown');
@@ -231,10 +242,9 @@ function updateDaysHint() {
   const a = $('startDate').value, b = $('endDate').value;
   if (!balance) { $('daysHint').textContent = ''; return; }
   if (!a || !b) { $('daysHint').textContent = 'يتم احتساب أيام الإجازة بالتقويم، شاملًا يوم البداية والنهاية.'; return; }
-  const start = new Date(a + 'T12:00:00'), end = new Date(b + 'T12:00:00');
-  const days = Math.round((end - start) / 86400000) + 1;
-  if (days <= 0) { $('daysHint').textContent = 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.'; return; }
-  $('daysHint').textContent = 'مدة الطلب: ' + days + ' يومًا — شامل يوم البداية والنهاية.';
+  if (b < a) { $('daysHint').textContent = 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.'; return; }
+  const days = countChargeableLeaveDays(a, b);
+  $('daysHint').textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — لا تُحتسب أيام الجمعة.';
 }
 function handleEmployeeSelectionChange() {
   hideError();
@@ -290,7 +300,8 @@ form.addEventListener('submit', event => {
   const end = new Date($('endDate').value + 'T12:00:00');
   if (end < start) return showError('تاريخ النهاية يجب ألا يسبق تاريخ البداية.');
   if (start.getFullYear() !== end.getFullYear()) return showError('يجب أن يكون الطلب داخل سنة ميلادية واحدة. قدّمي طلبًا منفصلًا لكل سنة.');
-  const days = Math.round((end - start) / 86400000) + 1;
+  const days = countChargeableLeaveDays($('startDate').value, $('endDate').value);
+  if (days <= 0) return showError('الفترة المحددة لا تحتوي على أيام تُخصم من رصيد الإجازات؛ يوم الجمعة غير محسوب.');
   if (days > balance.remaining) return showError('الطلب يحتاج ' + days + ' أيام، بينما المتاح ' + balance.remaining + ' أيام فقط.');
   if (!activeNames.includes(replacement.value) || replacement.value === employee.value) return showError('اختاري موظفة بديلة مختلفة عن اسمك من القائمة.');
   if (!navigator.onLine) return showError('الإنترنت غير متاح. لم يتم إرسال الطلب.');
