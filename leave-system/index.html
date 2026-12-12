@@ -253,10 +253,33 @@ $('pin').addEventListener('input', () => {
   hideError(); balance = null; $('balancePanel').hidden = true; btn.disabled = true;
   if (/^\d{4}$/.test($('pin').value) && employee.value) loadBalance();
 });
-$('startDate').addEventListener('change', updateDaysHint);
-$('endDate').addEventListener('change', updateDaysHint);
-$('startDate').addEventListener('change', updateBalanceBreakdown);
-$('endDate').addEventListener('change', updateBalanceBreakdown);
+function syncDateLimits(changedField) {
+  const startInput = $('startDate');
+  const endInput = $('endDate');
+  const start = startInput.value;
+  const end = endInput.value;
+
+  // Keep the selected range valid directly in the native date pickers.
+  endInput.min = start || '';
+  startInput.max = end || '';
+
+  if (changedField === 'startDate' && start && end && end < start) {
+    endInput.value = '';
+  } else if (changedField === 'endDate' && start && end && start > end) {
+    startInput.value = '';
+  }
+}
+$('startDate').addEventListener('change', () => {
+  syncDateLimits('startDate');
+  updateDaysHint();
+  updateBalanceBreakdown();
+});
+$('endDate').addEventListener('change', () => {
+  syncDateLimits('endDate');
+  updateDaysHint();
+  updateBalanceBreakdown();
+});
+syncDateLimits();
 form.addEventListener('submit', event => {
   event.preventDefault(); hideError();
   if (loading) return;
