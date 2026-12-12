@@ -115,10 +115,28 @@ function jsonp(action, params, onSuccess, onFailure) {
 function fillRoster(names) {
   activeNames = Array.isArray(names) ? [...new Set(names.filter(n => typeof n === 'string' && n.trim()))] : [];
   employee.replaceChildren(new Option('اختاري اسم الموظفة', ''));
-  replacement.replaceChildren(new Option('اختاري الموظفة البديلة', ''));
-  activeNames.forEach(name => { employee.add(new Option(name, name)); replacement.add(new Option(name, name)); });
+  activeNames.forEach(name => employee.add(new Option(name, name)));
   rosterLoaded = true;
   if (!activeNames.length) employee.add(new Option('لا توجد موظفات مفعّلات حاليًا', ''));
+  updateReplacementOptions();
+}
+function updateReplacementOptions() {
+  const selectedName = employee.value;
+  const previousReplacement = replacement.value;
+  replacement.replaceChildren(new Option(
+    selectedName ? 'اختاري الموظفة البديلة' : 'اختاري اسم الموظفة أولًا',
+    ''
+  ));
+  activeNames
+    .filter(name => name !== selectedName)
+    .forEach(name => replacement.add(new Option(name, name)));
+  replacement.disabled = !selectedName || activeNames.filter(name => name !== selectedName).length === 0;
+  if (previousReplacement && previousReplacement !== selectedName && activeNames.includes(previousReplacement)) {
+    replacement.value = previousReplacement;
+  }
+  if (selectedName && replacement.options.length === 1) {
+    replacement.replaceChildren(new Option('لا توجد موظفة بديلة متاحة', ''));
+  }
 }
 function loadRoster() {
   jsonp('roster', {}, data => {
@@ -202,7 +220,7 @@ function updateDaysHint() {
   $('daysHint').textContent = 'مدة الطلب: ' + days + ' يومًا — شامل يوم البداية والنهاية.';
 }
 employee.addEventListener('change', () => {
-  hideError(); replacement.value = ''; balance = null;
+  hideError(); replacement.value = ''; updateReplacementOptions(); balance = null;
   $('balancePanel').hidden = true;
   $('remaining').textContent = '—'; $('used').textContent = '';
   btn.disabled = true;
@@ -229,7 +247,7 @@ form.addEventListener('submit', event => {
   if (start.getFullYear() !== end.getFullYear()) return showError('يجب أن يكون الطلب داخل سنة ميلادية واحدة. قدّمي طلبًا منفصلًا لكل سنة.');
   const days = Math.round((end - start) / 86400000) + 1;
   if (days > balance.remaining) return showError('الطلب يحتاج ' + days + ' أيام، بينما المتاح ' + balance.remaining + ' أيام فقط.');
-  if (employee.value === replacement.value) return showError('اختاري موظفة بديلة مختلفة عن اسمك.');
+  if (!activeNames.includes(replacement.value) || replacement.value === employee.value) return showError('اختاري موظفة بديلة مختلفة عن اسمك من القائمة.');
   if (!navigator.onLine) return showError('الإنترنت غير متاح. لم يتم إرسال الطلب.');
   loading = true; btn.disabled = true; btn.textContent = 'جارٍ إرسال الطلب...';
   $('requestId').value = Date.now() + '_' + Math.random().toString(36).slice(2, 14);
