@@ -260,7 +260,7 @@ function updateSubmitState() {
   const end = $('endDate').value;
   const days = selectedLeaveDays();
   const complete = !!(
-    employee.value && /^\\d{4}$/.test($('pin').value) &&
+    employee.value && /^\d{4}$/.test($('pin').value) &&
     $('branch').value && $('shift').value &&
     replacement.value && replacement.value !== employee.value &&
     start && end && $('reason').value.trim() &&
