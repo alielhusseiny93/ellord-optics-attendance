@@ -22,6 +22,15 @@ h1{margin:0;font-size:23px;line-height:1.6}.intro{margin:6px 0 18px;font-size:13
 .balance-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
 .balance strong{font-size:22px;color:var(--ink);white-space:nowrap}.balance-numbers{display:flex;justify-content:space-between;align-items:end;margin-top:5px;gap:8px}
 .track{height:7px;background:#e9e5e1;border-radius:99px;overflow:hidden;margin-top:9px}.fill{height:100%;width:0;background:var(--orange);border-radius:99px;transition:width .2s}
+.balance-breakdown{border:1px solid #f1c8bb;background:#fffaf7;border-radius:13px;padding:14px;margin:0 0 18px}
+.breakdown-title{font-size:13px;font-weight:700;margin:0 0 10px}
+.breakdown-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.breakdown-item{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+.breakdown-item span{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+.breakdown-item strong{font-size:19px}
+.breakdown-item.total{background:#fff1eb;border-color:#f4d0c4}
+.breakdown-note{font-size:11px;line-height:1.8;color:var(--muted);margin:10px 0 0}
+
 .field{margin-top:15px}label{display:block;margin-bottom:7px;font-weight:600;font-size:13px}
 select,input{font:inherit;font-size:14px;background:white;color:var(--ink);border:1px solid #dcdad8;border-radius:11px;width:100%;min-height:47px;padding:11px;outline:0}
 select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f21}select:disabled,input:disabled{background:#f6f5f3;color:#8e8b87}
@@ -49,6 +58,16 @@ select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f
       </div>
       <div class="track"><div class="fill" id="progress"></div></div>
       <p class="hint" id="pendingHint" hidden></p>
+    </section>
+    <section class="balance-breakdown" id="balanceBreakdown" aria-live="polite" hidden>
+      <p class="breakdown-title">ملخص تأثير الإجازة على رصيدك</p>
+      <div class="breakdown-grid">
+        <div class="breakdown-item"><span>إجمالي الاستحقاق السنوي</span><strong id="sumAllowance">—</strong></div>
+        <div class="breakdown-item"><span>المستخدم والمعتمد</span><strong id="sumUsed">—</strong></div>
+        <div class="breakdown-item"><span>مدة الإجازة المطلوبة</span><strong id="sumRequested">—</strong></div>
+        <div class="breakdown-item total"><span>المتبقي بعد اعتماد الطلب</span><strong id="sumAfter">—</strong></div>
+      </div>
+      <p class="breakdown-note" id="sumNote">هذا تقدير للرصيد بعد اعتماد الطلب. لا يتم خصم الأيام إلا بعد موافقة الإدارة.</p>
     </section>
     <form id="leaveForm" autocomplete="off">
       <div class="field"><label for="employee">اسم الموظفة</label><select id="employee" name="employee" required><option value="">اختاري اسم الموظفة</option></select></div>
@@ -141,6 +160,7 @@ window.addEventListener('message', event => {
   $('remaining').textContent = data.remaining;
   $('used').textContent = 'استخدمتِ ' + data.approved + ' من ' + data.allowance + ' أيام';
   $('progress').style.width = (data.allowance ? Math.min(100, data.committed / data.allowance * 100) : 100) + '%';
+  updateBalanceBreakdown();
   if (data.pending > 0) {
     $('pendingHint').textContent = 'طلبات قيد المراجعة: ' + data.pending + ' يومًا. لا تُخصم من الرصيد إلا بعد الاعتماد.';
     $('pendingHint').hidden = false;
@@ -150,6 +170,28 @@ window.addEventListener('message', event => {
     showError('استهلكتِ أو حجزتِ كامل رصيد الإجازات المتاح لهذا العام. لا يمكن إرسال طلب جديد.');
   } else { hideError(); btn.disabled = false; btn.textContent = 'إرسال طلب الإجازة'; }
 });
+function selectedLeaveDays() {
+  const a = $('startDate').value, b = $('endDate').value;
+  if (!a || !b) return null;
+  const start = new Date(a + 'T12:00:00'), end = new Date(b + 'T12:00:00');
+  if (end < start || start.getFullYear() !== end.getFullYear()) return null;
+  return Math.round((end - start) / 86400000) + 1;
+}
+function updateBalanceBreakdown() {
+  const panel = $('balanceBreakdown');
+  const days = selectedLeaveDays();
+  if (!balance || days === null) { panel.hidden = true; return; }
+  const after = balance.remaining - days;
+  $('sumAllowance').textContent = balance.allowance + ' يوم';
+  $('sumUsed').textContent = balance.approved + ' يوم';
+  $('sumRequested').textContent = days + ' يوم';
+  $('sumAfter').textContent = Math.max(0, after) + ' يوم';
+  $('sumAfter').style.color = after < 0 ? '#b42318' : 'var(--ink)';
+  $('sumNote').textContent = after < 0
+    ? 'الطلب يتجاوز رصيدك المتاح بمقدار ' + Math.abs(after) + ' يوم. قللي مدة الإجازة أو تواصلي مع الإدارة.'
+    : 'بعد اعتماد الطلب، سيتبقى لكِ ' + after + ' يوم من إجمالي ' + balance.allowance + ' أيام. الطلبات قيد المراجعة لا تخصم من الرصيد، والخصم يتم بعد الاعتماد فقط.';
+  panel.hidden = false;
+}
 function updateDaysHint() {
   const a = $('startDate').value, b = $('endDate').value;
   if (!balance) { $('daysHint').textContent = ''; return; }
@@ -173,6 +215,8 @@ $('pin').addEventListener('input', () => {
 });
 $('startDate').addEventListener('change', updateDaysHint);
 $('endDate').addEventListener('change', updateDaysHint);
+$('startDate').addEventListener('change', updateBalanceBreakdown);
+$('endDate').addEventListener('change', updateBalanceBreakdown);
 form.addEventListener('submit', event => {
   event.preventDefault(); hideError();
   if (loading) return;
