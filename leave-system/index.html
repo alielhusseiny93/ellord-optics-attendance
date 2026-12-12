@@ -408,7 +408,7 @@ form.addEventListener('submit', event => {
   const dateConflict = findBookedLeaveOverlap($('startDate').value, $('endDate').value);
   if (dateConflict) return showError(bookedOverlapMessage(dateConflict));
   const days = countChargeableLeaveDays($('startDate').value, $('endDate').value);
-  if (days <= 0) return showError('الفترة المحددة لا تحتوي على أيام تُخصم من رصيد الإجازات؛ يوم الجمعة غير محسوب.');
+  if (days <= 0) return showError('الفترة المحددة لا تحتوي على أيام عمل تُخصم من الرصيد؛ أيام الراحة الأسبوعية والعطلات الرسمية غير محسوبة.');
   if (days > balance.remaining) return showError('الطلب يحتاج ' + days + ' أيام، بينما المتاح ' + balance.remaining + ' أيام فقط.');
   if (!activeNames.includes(replacement.value) || replacement.value === employee.value) return showError('اختاري موظفة بديلة مختلفة عن اسمك من القائمة.');
   if (!navigator.onLine) return showError('الإنترنت غير متاح. لم يتم إرسال الطلب.');
