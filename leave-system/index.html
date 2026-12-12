@@ -22,7 +22,7 @@ h1{margin:0;font-size:23px;line-height:1.6}.intro{margin:6px 0 18px;font-size:13
 .balance-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
 .balance strong{font-size:22px;color:var(--ink);white-space:nowrap}.balance-numbers{display:flex;justify-content:space-between;align-items:end;margin-top:5px;gap:8px}
 .track{height:7px;background:#e9e5e1;border-radius:99px;overflow:hidden;margin-top:9px}.fill{height:100%;width:0;background:var(--orange);border-radius:99px;transition:width .2s}
-.balance-breakdown{border:1px solid #f1c8bb;background:#fffaf7;border-radius:13px;padding:14px;margin:0 0 18px}
+.balance-breakdown{border:1px solid #f1c8bb;background:#fffaf7;border-radius:13px;padding:14px;margin:22px 0 18px}
 .breakdown-title{font-size:13px;font-weight:700;margin:0 0 10px}
 .breakdown-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .breakdown-item{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
@@ -35,7 +35,7 @@ h1{margin:0;font-size:23px;line-height:1.6}.intro{margin:6px 0 18px;font-size:13
 select,input{font:inherit;font-size:14px;background:white;color:var(--ink);border:1px solid #dcdad8;border-radius:11px;width:100%;min-height:47px;padding:11px;outline:0}
 select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f21}select:disabled,input:disabled{background:#f6f5f3;color:#8e8b87}
 fieldset:disabled{opacity:.55}fieldset:disabled .hint{color:var(--muted)}
-.hint{margin-top:6px;font-size:11px;color:var(--muted);line-height:1.8}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{margin-top:6px;font-size:11px;color:var(--muted);line-height:1.8}.pin-loading{display:flex;align-items:center;gap:9px;margin-top:10px;color:var(--orange);font-size:12px;line-height:1.7}.pin-spinner{width:16px;height:16px;border:2px solid #f8c9bb;border-top-color:var(--orange);border-radius:50%;animation:pinSpin .75s linear infinite;flex:0 0 16px}@keyframes pinSpin{to{transform:rotate(360deg)}}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .primary{font:inherit;display:block;width:100%;min-height:49px;border-radius:11px;font-weight:700;font-size:14px;cursor:pointer;margin-top:22px;color:#fff;border:0;background:var(--orange);padding:12px}
 .primary:disabled{background:#d8a697;cursor:not-allowed}.error{border:1px solid #f5d0c1;border-radius:11px;background:#fff5f0;color:#9e381f;margin-top:13px;font-size:13px;line-height:1.85;padding:12px}
 .notice{margin:16px 0 0;border-top:1px solid var(--line);padding-top:13px;color:var(--muted);font-size:11px;line-height:1.95}
@@ -63,6 +63,7 @@ fieldset:disabled{opacity:.55}fieldset:disabled .hint{color:var(--muted)}
     <form id="leaveForm" autocomplete="off">
       <div class="field"><label for="employee">اسم الموظفة</label><select id="employee" name="employee" required><option value="">اختاري اسم الموظفة</option></select></div>
       <div class="field"><label for="pin">الرمز السري (4 أرقام)</label><input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="off" required placeholder="••••"><div class="hint">الرمز خاص بكل موظفة. لا تشاركيه مع أي شخص.</div></div>
+      <div class="pin-loading" id="pinLoading" role="status" aria-live="polite" hidden><span class="pin-spinner" aria-hidden="true"></span><span>جارٍ التحقق من الرمز السري ورصيد الإجازات...</span></div>
       <p class="hint" id="verifyHint">اختاري اسمك وأدخلي الرمز السري للتحقق من رصيدك قبل استكمال الطلب.</p>
       <fieldset id="requestFields" disabled style="border:0;padding:0;margin:0;min-width:0">
       <div class="field"><label for="branch">الفرع</label><select id="branch" name="branch" required><option value="">اختاري الفرع</option><option value="فرع الحسيني">فرع الحسيني</option><option value="فرع طه حسين">فرع طه حسين</option><option value="فرع ابن الخصيب">فرع ابن الخصيب</option></select></div>
@@ -102,6 +103,7 @@ const form = $('leaveForm'), employee = $('employee'), replacement = $('replacem
 const btn = $('submitBtn'), message = $('message');
 let activeNames = [], balance = null, loading = false, rosterLoaded = false;
 function showError(text) {
+  $("pinLoading").hidden = true;
   message.textContent = text; message.hidden = false; loading = false;
   btn.disabled = !(balance && balance.remaining > 0 && activeNames.includes(employee.value));
   btn.textContent = 'إرسال طلب الإجازة';
@@ -174,6 +176,7 @@ function setRequestFieldsEnabled(enabled) {
     : 'اختاري اسمك وأدخلي الرمز السري للتحقق من رصيدك قبل استكمال الطلب.';
 }
 function renderBalance(data) {
+  $("pinLoading").hidden = true;
   if (data.error) return showError(data.error);
   balance = data;
   setRequestFieldsEnabled(data.remaining > 0);
@@ -203,6 +206,7 @@ function loadBalance() {
   const requestId = ++balanceRequestId;
   balance = null;
   setRequestFieldsEnabled(false);
+  $("pinLoading").hidden = false;
   btn.disabled = true;
   btn.textContent = 'جارٍ التحقق من الرمز السري...';
   $('balancePanel').hidden = true;
@@ -261,6 +265,7 @@ function updateDaysHint() {
 function handleEmployeeSelectionChange() {
   hideError();
   $('pin').value = '';
+  $('pinLoading').hidden = true;
   replacement.value = '';
   updateReplacementOptions();
   balance = null;
@@ -280,6 +285,7 @@ employee.addEventListener('input', handleEmployeeSelectionChange);
 ['branch','shift','replacement','startDate','endDate','reason'].forEach(id => $(id).addEventListener('input', hideError));
 $('pin').addEventListener('input', () => {
   hideError(); balance = null; $('balancePanel').hidden = true; btn.disabled = true;
+  $('pinLoading').hidden = true;
   if (/^\d{4}$/.test($('pin').value) && employee.value) loadBalance();
 });
 function maxEndDateForBalance(startValue, availableDays) {
