@@ -105,9 +105,11 @@ function jsonp(action, params, onSuccess, onFailure) {
   const callback = 'ellord_' + action + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
   const script = document.createElement('script');
   let complete = false;
-  const cleanup = () => { try { delete window[callback]; } catch (_) { window[callback] = undefined; } script.remove(); };
-  window[callback] = data => { complete = true; cleanup(); onSuccess(data); };
-  script.onerror = () => { if (complete) return; cleanup(); onFailure(new Error('تعذر الاتصال بنظام الإجازات.')); };
+  let timer;
+  const cleanup = () => { if (timer) clearTimeout(timer); try { delete window[callback]; } catch (_) { window[callback] = undefined; } script.remove(); };
+  timer = setTimeout(() => { if (complete) return; complete = true; cleanup(); onFailure(new Error('استغرق الاتصال وقتًا أطول من المتوقع. تحققي من الاتصال وحاولي مرة أخرى.')); }, 12000);
+  window[callback] = data => { if (complete) return; complete = true; cleanup(); onSuccess(data); };
+  script.onerror = () => { if (complete) return; complete = true; cleanup(); onFailure(new Error('تعذر الاتصال بنظام الإجازات.')); };
   const query = new URLSearchParams({...params, action, callback, _:String(Date.now())});
   script.src = SCRIPT_URL + '?' + query.toString();
   document.head.appendChild(script);
@@ -158,33 +160,8 @@ function loadRoster() {
     fillRoster(data.names);
   }, err => showError(err.message));
 }
-function loadBalance() {
-  balance = null; btn.disabled = true; $('balancePanel').hidden = true;
-  const pin = $('pin').value.trim();
-  if (!employee.value || !/^\d{4}$/.test(pin)) return;
-  const frameName = 'leaveBalanceFrame';
-  let frame = $(frameName);
-  if (!frame) {
-    frame = document.createElement('iframe'); frame.name = frameName; frame.id = frameName;
-    frame.hidden = true; document.body.appendChild(frame);
-  }
-  const probe = document.createElement('form');
-  probe.method = 'POST'; probe.action = SCRIPT_URL; probe.target = frameName; probe.hidden = true;
-  const values = {action:'balance', employee:employee.value, pin, year:String(new Date().getFullYear())};
-  Object.entries(values).forEach(([name,value]) => {
-    const input = document.createElement('input'); input.type='hidden'; input.name=name; input.value=value; probe.appendChild(input);
-  });
-  document.body.appendChild(probe);
-  const timeout = setTimeout(() => { probe.remove(); showError('تعذر التحقق من الرمز السري. حاولي مرة أخرى.'); }, 15000);
-  window.__leaveBalanceTimeout = timeout;
-  probe.submit();
-  setTimeout(() => probe.remove(), 1000);
-}
-window.addEventListener('message', event => {
-  const frame = $('leaveBalanceFrame');
-  if (!frame || event.source !== frame.contentWindow || !event.data || event.data.type !== 'leaveBalanceResult') return;
-  clearTimeout(window.__leaveBalanceTimeout);
-  const data = event.data.data || {};
+let balanceRequestId = 0;
+function renderBalance(data) {
   if (data.error) return showError(data.error);
   balance = data;
   $('balancePanel').hidden = false;
@@ -199,9 +176,35 @@ window.addEventListener('message', event => {
   } else $('pendingHint').hidden = true;
   if (data.remaining <= 0) {
     btn.disabled = true; btn.textContent = 'لا يوجد رصيد متاح';
-    showError('استهلكتِ أو حجزتِ كامل رصيد الإجازات المتاح لهذا العام. لا يمكن إرسال طلب جديد.');
-  } else { hideError(); btn.disabled = false; btn.textContent = 'إرسال طلب الإجازة'; }
-});
+    showError('استهلكتِ كامل رصيد الإجازات المتاح لهذا العام. لا يمكن إرسال طلب جديد.');
+  } else {
+    hideError();
+    btn.disabled = false;
+    btn.textContent = 'إرسال طلب الإجازة';
+  }
+}
+function loadBalance() {
+  const pin = $('pin').value.trim();
+  const selectedEmployee = employee.value;
+  if (!selectedEmployee || !/^\\d{4}$/.test(pin)) return;
+  const requestId = ++balanceRequestId;
+  balance = null;
+  btn.disabled = true;
+  btn.textContent = 'جارٍ التحقق من الرمز السري...';
+  $('balancePanel').hidden = true;
+  $('balanceBreakdown').hidden = true;
+  jsonp('balance', {
+    employee: selectedEmployee,
+    pin,
+    year: String(new Date().getFullYear())
+  }, data => {
+    if (requestId !== balanceRequestId || selectedEmployee !== employee.value || pin !== $('pin').value.trim()) return;
+    renderBalance(data);
+  }, err => {
+    if (requestId !== balanceRequestId) return;
+    showError(err.message || 'تعذر الاتصال بنظام الإجازات.');
+  });
+}
 function selectedLeaveDays() {
   const a = $('startDate').value, b = $('endDate').value;
   if (!a || !b) return null;
