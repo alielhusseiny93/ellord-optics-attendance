@@ -304,19 +304,22 @@ function updateBalanceBreakdown() {
   updateSubmitState();
 }
 function updateDaysHint() {
+  const hint = $('daysHint');
+  hint.style.color = '';
   const a = $('startDate').value, b = $('endDate').value;
-  if (!a || !b) { $('daysHint').textContent = 'اختاري تاريخ البداية والنهاية لاحتساب أيام الإجازة.'; updateSubmitState(); return; }
-  if (b < a) { $('daysHint').textContent = 'تاريخ النهاية يجب ألا يسبق البداية.'; updateSubmitState(); return; }
+  if (!a || !b) { hint.textContent = 'اختاري تاريخ البداية والنهاية لاحتساب أيام الإجازة.'; updateSubmitState(); return; }
+  if (b < a) { hint.textContent = 'تاريخ النهاية يجب ألا يسبق البداية.'; updateSubmitState(); return; }
   const overlap = findBookedLeaveOverlap(a, b);
   if (overlap) {
-    $('daysHint').textContent = bookedOverlapMessage(overlap);
+    hint.textContent = bookedOverlapMessage(overlap);
+    hint.style.color = '#D92D20';
     updateBalanceBar();
     updateSubmitState();
     return;
   }
   const days = countChargeableLeaveDays(a, b);
   const restDay = (balance && balance.weeklyRestDay) || 'الجمعة';
-  $('daysHint').textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — يوم الراحة الأسبوعية (' + restDay + ') والعطلات الرسمية غير محسوبة.' + (balance ? ' والمتاح لكِ ' + balance.remaining + ' يوم.' : '');
+  hint.textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — يوم الراحة الأسبوعية (' + restDay + ') والعطلات الرسمية غير محسوبة.' + (balance ? ' والمتاح لكِ ' + balance.remaining + ' يوم.' : '');
   updateBalanceBar();
   updateSubmitState();
 }
