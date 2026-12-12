@@ -34,6 +34,7 @@ h1{margin:0;font-size:23px;line-height:1.6}.intro{margin:6px 0 18px;font-size:13
 .field{margin-top:15px}label{display:block;margin-bottom:7px;font-weight:600;font-size:13px}
 select,input{font:inherit;font-size:14px;background:white;color:var(--ink);border:1px solid #dcdad8;border-radius:11px;width:100%;min-height:47px;padding:11px;outline:0}
 select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f21}select:disabled,input:disabled{background:#f6f5f3;color:#8e8b87}
+fieldset:disabled{opacity:.55}fieldset:disabled .hint{color:var(--muted)}
 .hint{margin-top:6px;font-size:11px;color:var(--muted);line-height:1.8}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .primary{font:inherit;display:block;width:100%;min-height:49px;border-radius:11px;font-weight:700;font-size:14px;cursor:pointer;margin-top:22px;color:#fff;border:0;background:var(--orange);padding:12px}
 .primary:disabled{background:#d8a697;cursor:not-allowed}.error{border:1px solid #f5d0c1;border-radius:11px;background:#fff5f0;color:#9e381f;margin-top:13px;font-size:13px;line-height:1.85;padding:12px}
@@ -61,6 +62,9 @@ select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f
     </section>
     <form id="leaveForm" autocomplete="off">
       <div class="field"><label for="employee">اسم الموظفة</label><select id="employee" name="employee" required><option value="">اختاري اسم الموظفة</option></select></div>
+      <div class="field"><label for="pin">الرمز السري (4 أرقام)</label><input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="off" required placeholder="••••"><div class="hint">الرمز خاص بكل موظفة. لا تشاركيه مع أي شخص.</div></div>
+      <p class="hint" id="verifyHint">اختاري اسمك وأدخلي الرمز السري للتحقق من رصيدك قبل استكمال الطلب.</p>
+      <fieldset id="requestFields" disabled style="border:0;padding:0;margin:0;min-width:0">
       <div class="field"><label for="branch">الفرع</label><select id="branch" name="branch" required><option value="">اختاري الفرع</option><option value="فرع الحسيني">فرع الحسيني</option><option value="فرع طه حسين">فرع طه حسين</option><option value="فرع ابن الخصيب">فرع ابن الخصيب</option></select></div>
       <div class="field"><label for="shift">الشيفت</label><select id="shift" name="shift" required><option value="">اختاري الشيفت</option><option value="الشيفت الصباحي">الشيفت الصباحي</option><option value="الشيفت المسائي">الشيفت المسائي</option></select></div>
       <div class="field"><label for="replacement">الموظفة البديلة</label><select id="replacement" name="replacement" required><option value="">اختاري الموظفة البديلة</option></select></div>
@@ -70,7 +74,7 @@ select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f
       </div>
       <p class="hint" id="daysHint"></p>
       <div class="field"><label for="reason">سبب طلب الإجازة</label><input id="reason" name="reason" type="text" maxlength="250" required placeholder="اكتبي سبب طلب الإجازة"></div>
-      <div class="field"><label for="pin">الرمز السري (4 أرقام)</label><input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="off" required placeholder="••••"><div class="hint">الرمز خاص بكل موظفة. لا تشاركيه مع أي شخص.</div></div>
+
     <section class="balance-breakdown" id="balanceBreakdown" aria-live="polite" hidden>
       <p class="breakdown-title">ملخص تأثير الإجازة على رصيدك</p>
       <div class="breakdown-grid">
@@ -85,6 +89,7 @@ select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f
       <input type="hidden" name="requestId" id="requestId">
       <button class="primary" id="submitBtn" type="submit" disabled>إرسال طلب الإجازة</button>
       <p class="error" id="message" role="alert" aria-live="assertive" hidden></p>
+      </fieldset>
     </form>
     <p class="notice"><span class="dot"></span>رصيد الإجازات يُحتسب سنويًا، ويختلف إجمالي الاستحقاق من موظفة لأخرى. تُخصم أيام الإجازات بعد اعتماد الطلب فقط.</p>
   </main>
@@ -162,9 +167,16 @@ function loadRoster() {
   }, err => showError(err.message));
 }
 let balanceRequestId = 0;
+function setRequestFieldsEnabled(enabled) {
+  $('requestFields').disabled = !enabled;
+  $('verifyHint').textContent = enabled
+    ? 'تم التحقق من رصيدك. يمكنك الآن تحديد تفاصيل الإجازة.'
+    : 'اختاري اسمك وأدخلي الرمز السري للتحقق من رصيدك قبل استكمال الطلب.';
+}
 function renderBalance(data) {
   if (data.error) return showError(data.error);
   balance = data;
+  setRequestFieldsEnabled(data.remaining > 0);
   $('balancePanel').hidden = false;
   $('yearLabel').textContent = 'عام ' + data.year;
   $('remaining').textContent = data.remaining;
@@ -190,6 +202,7 @@ function loadBalance() {
   if (!selectedEmployee || !/^\d{4}$/.test(pin)) return;
   const requestId = ++balanceRequestId;
   balance = null;
+  setRequestFieldsEnabled(false);
   btn.disabled = true;
   btn.textContent = 'جارٍ التحقق من الرمز السري...';
   $('balancePanel').hidden = true;
@@ -243,17 +256,24 @@ function updateDaysHint() {
   if (!a || !b) { $('daysHint').textContent = 'اختاري تاريخ البداية والنهاية لاحتساب أيام الإجازة.'; return; }
   if (b < a) { $('daysHint').textContent = 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.'; return; }
   const days = countChargeableLeaveDays(a, b);
-  $('daysHint').textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — الجمعة غير محسوبة من الرصيد.';
+  $('daysHint').textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — الجمعة غير محسوبة من الرصيد.' + (balance ? ' والمتاح لكِ ' + balance.remaining + ' يوم.' : '');
 }
 function handleEmployeeSelectionChange() {
   hideError();
+  $('pin').value = '';
   replacement.value = '';
   updateReplacementOptions();
   balance = null;
+  setRequestFieldsEnabled(false);
   $('balancePanel').hidden = true;
+  $('balanceBreakdown').hidden = true;
   $('remaining').textContent = '—'; $('used').textContent = '';
+  $('startDate').value = ''; $('endDate').value = '';
+  $('daysHint').textContent = '';
   btn.disabled = true;
-  if ($('pin').value.length === 4) loadBalance();
+  $('verifyHint').textContent = employee.value
+    ? 'أدخلي الرمز السري المكوّن من 4 أرقام للتحقق من رصيدك.'
+    : 'اختاري اسمك وأدخلي الرمز السري للتحقق من رصيدك قبل استكمال الطلب.';
 }
 employee.addEventListener('change', handleEmployeeSelectionChange);
 employee.addEventListener('input', handleEmployeeSelectionChange);
@@ -262,20 +282,29 @@ $('pin').addEventListener('input', () => {
   hideError(); balance = null; $('balancePanel').hidden = true; btn.disabled = true;
   if (/^\d{4}$/.test($('pin').value) && employee.value) loadBalance();
 });
+function maxEndDateForBalance(startValue, availableDays) {
+  if (!startValue || !Number.isFinite(availableDays) || availableDays <= 0) return '';
+  const [y,m,d] = startValue.split('-').map(Number);
+  const cursor = new Date(Date.UTC(y, m - 1, d));
+  let counted = 0;
+  while (counted < availableDays) {
+    if (cursor.getUTCDay() !== 5) counted++;
+    if (counted < availableDays) cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return [cursor.getUTCFullYear(),String(cursor.getUTCMonth()+1).padStart(2,'0'),String(cursor.getUTCDate()).padStart(2,'0')].join('-');
+}
 function syncDateLimits(changedField) {
   const startInput = $('startDate');
   const endInput = $('endDate');
   const start = startInput.value;
   const end = endInput.value;
-
-  // Keep the selected range valid directly in the native date pickers.
   endInput.min = start || '';
   startInput.max = end || '';
-
-  if (changedField === 'startDate' && start && end && end < start) {
+  endInput.max = start && balance ? maxEndDateForBalance(start, balance.remaining) : '';
+  if (changedField === 'startDate' && start && end && (end < start || end > endInput.max)) {
     endInput.value = '';
-  } else if (changedField === 'endDate' && start && end && start > end) {
-    startInput.value = '';
+  } else if (changedField === 'endDate' && start && end && (start > end || end > endInput.max)) {
+    endInput.value = '';
   }
 }
 function handleStartDateUpdate() {
