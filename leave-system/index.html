@@ -186,7 +186,7 @@ function renderBalance(data) {
 function loadBalance() {
   const pin = $('pin').value.trim();
   const selectedEmployee = employee.value;
-  if (!selectedEmployee || !/^\\d{4}$/.test(pin)) return;
+  if (!selectedEmployee || !/^\d{4}$/.test(pin)) return;
   const requestId = ++balanceRequestId;
   balance = null;
   btn.disabled = true;
