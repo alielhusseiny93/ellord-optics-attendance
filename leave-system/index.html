@@ -123,7 +123,7 @@ function fillRoster(names) {
   updateReplacementOptions();
 }
 function normalizeStaffName(name) {
-  return String(name || '').normalize('NFC').replace(/[\\u0640\\s]+/g, '').trim();
+  return String(name || '').normalize('NFC').replace(/[\u0640\s]+/g, '').trim();
 }
 function updateReplacementOptions() {
   const selectedName = normalizeStaffName(employee.value);
