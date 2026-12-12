@@ -54,7 +54,7 @@ select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f
       <div class="balance-top"><span>رصيد الإجازات السنوي</span><span id="yearLabel">السنة الحالية</span></div>
       <div class="balance-numbers">
         <div><strong id="remaining">—</strong><span style="font-size:12px;color:var(--muted)"> أيام متاحة</span></div>
-        <span id="used" style="font-size:12px;color:var(--muted)">من 10 أيام</span>
+        <span id="used" style="font-size:12px;color:var(--muted)">من إجمالي استحقاقك السنوي</span>
       </div>
       <div class="track"><div class="fill" id="progress"></div></div>
       <p class="hint" id="pendingHint" hidden></p>
@@ -85,7 +85,7 @@ select:focus,input:focus{border-color:var(--orange);box-shadow:0 0 0 3px #f0481f
       <button class="primary" id="submitBtn" type="submit" disabled>إرسال طلب الإجازة</button>
       <p class="error" id="message" role="alert" aria-live="assertive" hidden></p>
     </form>
-    <p class="notice"><span class="dot"></span>الاستحقاق السنوي الافتراضي 10 أيام، ويمكن للإدارة تعديله. أيام الطلبات المعتمدة تُخصم من الرصيد، وأيام الطلبات قيد المراجعة لا تُخصم من الرصيد..</p>
+    <p class="notice"><span class="dot"></span>رصيد الإجازات يُحتسب سنويًا، ويختلف إجمالي الاستحقاق من موظفة لأخرى. تُخصم أيام الإجازات بعد اعتماد الطلب فقط.</p>
   </main>
 </div>
 <script>
