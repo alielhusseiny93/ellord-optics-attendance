@@ -226,9 +226,13 @@ function countChargeableLeaveDays(startValue, endValue) {
   const [ey, em, ed] = endValue.split('-').map(Number);
   const cursor = new Date(Date.UTC(sy, sm - 1, sd));
   const end = Date.UTC(ey, em - 1, ed);
+  const weekdays = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const restDayIndex = weekdays.indexOf((balance && balance.weeklyRestDay) || 'الجمعة');
+  const holidays = new Set((balance && balance.holidayDates) || []);
   let count = 0;
   while (cursor.getTime() <= end) {
-    if (cursor.getUTCDay() !== 5) count++;
+    const dateKey = cursor.toISOString().slice(0, 10);
+    if (cursor.getUTCDay() !== restDayIndex && !holidays.has(dateKey)) count++;
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return count;
@@ -292,7 +296,8 @@ function updateDaysHint() {
   if (!a || !b) { $('daysHint').textContent = 'اختاري تاريخ البداية والنهاية لاحتساب أيام الإجازة.'; return; }
   if (b < a) { $('daysHint').textContent = 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.'; return; }
   const days = countChargeableLeaveDays(a, b);
-  $('daysHint').textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — الجمعة غير محسوبة من الرصيد.' + (balance ? ' والمتاح لكِ ' + balance.remaining + ' يوم.' : '');
+  const restDay = (balance && balance.weeklyRestDay) || 'الجمعة';
+  $('daysHint').textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — يوم الراحة الأسبوعية (' + restDay + ') والعطلات الرسمية غير محسوبة.' + (balance ? ' والمتاح لكِ ' + balance.remaining + ' يوم.' : '');
   updateBalanceBar();
   updateSubmitState();
 }
@@ -329,9 +334,13 @@ function maxEndDateForBalance(startValue, availableDays) {
   if (!startValue || !Number.isFinite(availableDays) || availableDays <= 0) return '';
   const [y,m,d] = startValue.split('-').map(Number);
   const cursor = new Date(Date.UTC(y, m - 1, d));
+  const weekdays = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const restDayIndex = weekdays.indexOf((balance && balance.weeklyRestDay) || 'الجمعة');
+  const holidays = new Set((balance && balance.holidayDates) || []);
   let counted = 0;
   while (counted < availableDays) {
-    if (cursor.getUTCDay() !== 5) counted++;
+    const dateKey = cursor.toISOString().slice(0, 10);
+    if (cursor.getUTCDay() !== restDayIndex && !holidays.has(dateKey)) counted++;
     if (counted < availableDays) cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return [cursor.getUTCFullYear(),String(cursor.getUTCMonth()+1).padStart(2,'0'),String(cursor.getUTCDate()).padStart(2,'0')].join('-');
