@@ -240,11 +240,10 @@ function updateBalanceBreakdown() {
 }
 function updateDaysHint() {
   const a = $('startDate').value, b = $('endDate').value;
-  if (!balance) { $('daysHint').textContent = ''; return; }
-  if (!a || !b) { $('daysHint').textContent = 'يتم احتساب أيام الإجازة بالتقويم، شاملًا يوم البداية والنهاية.'; return; }
+  if (!a || !b) { $('daysHint').textContent = 'اختاري تاريخ البداية والنهاية لاحتساب أيام الإجازة.'; return; }
   if (b < a) { $('daysHint').textContent = 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.'; return; }
   const days = countChargeableLeaveDays(a, b);
-  $('daysHint').textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — لا تُحتسب أيام الجمعة.';
+  $('daysHint').textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — الجمعة غير محسوبة من الرصيد.';
 }
 function handleEmployeeSelectionChange() {
   hideError();
@@ -279,16 +278,20 @@ function syncDateLimits(changedField) {
     startInput.value = '';
   }
 }
-$('startDate').addEventListener('change', () => {
+function handleStartDateUpdate() {
   syncDateLimits('startDate');
   updateDaysHint();
   updateBalanceBreakdown();
-});
-$('endDate').addEventListener('change', () => {
+}
+function handleEndDateUpdate() {
   syncDateLimits('endDate');
   updateDaysHint();
   updateBalanceBreakdown();
-});
+}
+$('startDate').addEventListener('input', handleStartDateUpdate);
+$('startDate').addEventListener('change', handleStartDateUpdate);
+$('endDate').addEventListener('input', handleEndDateUpdate);
+$('endDate').addEventListener('change', handleEndDateUpdate);
 syncDateLimits();
 form.addEventListener('submit', event => {
   event.preventDefault(); hideError();
