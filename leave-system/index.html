@@ -242,6 +242,17 @@ function selectedLeaveDays() {
   if (!a || !b || b < a || a.slice(0, 4) !== b.slice(0, 4)) return null;
   return countChargeableLeaveDays(a, b);
 }
+function findBookedLeaveOverlap(startValue, endValue) {
+  if (!balance || !Array.isArray(balance.bookedRanges)) return null;
+  return balance.bookedRanges.find(range =>
+    startValue <= range.end && endValue >= range.start
+  ) || null;
+}
+function bookedOverlapMessage(range) {
+  const status = range && range.status === 'معتمدة' ? 'معتمد' : 'قيد المراجعة';
+  return 'لا يمكن اختيار هذه الفترة؛ يوجد طلب إجازة آخر ' + status +
+    ' يتضمن تاريخًا متداخلًا (' + range.start + ' إلى ' + range.end + '). اختاري تواريخ أخرى.';
+}
 function updateBalanceBar() {
   if (!balance) return;
   const days = selectedLeaveDays();
@@ -263,11 +274,12 @@ function updateSubmitState() {
   const start = $('startDate').value;
   const end = $('endDate').value;
   const days = selectedLeaveDays();
+  const dateConflict = start && end ? findBookedLeaveOverlap(start, end) : null;
   const complete = !!(
     employee.value && /^\d{4}$/.test($('pin').value) &&
     $('branch').value && $('shift').value &&
     replacement.value && replacement.value !== employee.value &&
-    start && end && $('reason').value.trim() &&
+    start && end && !dateConflict && $('reason').value.trim() &&
     days !== null && days > 0 && days <= balance.remaining &&
     form.checkValidity()
   );
@@ -293,8 +305,15 @@ function updateBalanceBreakdown() {
 }
 function updateDaysHint() {
   const a = $('startDate').value, b = $('endDate').value;
-  if (!a || !b) { $('daysHint').textContent = 'اختاري تاريخ البداية والنهاية لاحتساب أيام الإجازة.'; return; }
-  if (b < a) { $('daysHint').textContent = 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.'; return; }
+  if (!a || !b) { $('daysHint').textContent = 'اختاري تاريخ البداية والنهاية لاحتساب أيام الإجازة.'; updateSubmitState(); return; }
+  if (b < a) { $('daysHint').textContent = 'تاريخ النهاية يجب ألا يسبق البداية.'; updateSubmitState(); return; }
+  const overlap = findBookedLeaveOverlap(a, b);
+  if (overlap) {
+    $('daysHint').textContent = bookedOverlapMessage(overlap);
+    updateBalanceBar();
+    updateSubmitState();
+    return;
+  }
   const days = countChargeableLeaveDays(a, b);
   const restDay = (balance && balance.weeklyRestDay) || 'الجمعة';
   $('daysHint').textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — يوم الراحة الأسبوعية (' + restDay + ') والعطلات الرسمية غير محسوبة.' + (balance ? ' والمتاح لكِ ' + balance.remaining + ' يوم.' : '');
@@ -386,6 +405,8 @@ form.addEventListener('submit', event => {
   const end = new Date($('endDate').value + 'T12:00:00');
   if (end < start) return showError('تاريخ النهاية يجب ألا يسبق تاريخ البداية.');
   if (start.getFullYear() !== end.getFullYear()) return showError('يجب أن يكون الطلب داخل سنة ميلادية واحدة. قدّمي طلبًا منفصلًا لكل سنة.');
+  const dateConflict = findBookedLeaveOverlap($('startDate').value, $('endDate').value);
+  if (dateConflict) return showError(bookedOverlapMessage(dateConflict));
   const days = countChargeableLeaveDays($('startDate').value, $('endDate').value);
   if (days <= 0) return showError('الفترة المحددة لا تحتوي على أيام تُخصم من رصيد الإجازات؛ يوم الجمعة غير محسوب.');
   if (days > balance.remaining) return showError('الطلب يحتاج ' + days + ' أيام، بينما المتاح ' + balance.remaining + ' أيام فقط.');
