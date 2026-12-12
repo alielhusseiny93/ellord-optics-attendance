@@ -54,7 +54,7 @@ fieldset:disabled{opacity:.55}fieldset:disabled .hint{color:var(--muted)}
     <section class="balance" id="balancePanel" aria-live="polite" hidden>
       <div class="balance-top"><span>رصيد الإجازات السنوي</span><span id="yearLabel">السنة الحالية</span></div>
       <div class="balance-numbers">
-        <div><strong id="remaining">—</strong><span style="font-size:12px;color:var(--muted)"> أيام متاحة</span></div>
+        <div><strong id="remaining">—</strong><span id="remainingLabel" style="font-size:12px;color:var(--muted)"> أيام متاحة</span></div>
         <span id="used" style="font-size:12px;color:var(--muted)">من إجمالي استحقاقك السنوي</span>
       </div>
       <div class="track"><div class="fill" id="progress"></div></div>
@@ -182,9 +182,8 @@ function renderBalance(data) {
   setRequestFieldsEnabled(data.remaining > 0);
   $('balancePanel').hidden = false;
   $('yearLabel').textContent = 'عام ' + data.year;
-  $('remaining').textContent = data.remaining;
+  updateBalanceBar();
   $('used').textContent = 'استخدمتِ ' + data.approved + ' من ' + data.allowance + ' أيام';
-  $('progress').style.width = (data.allowance ? Math.min(100, data.committed / data.allowance * 100) : 100) + '%';
   updateBalanceBreakdown();
   if (data.pending > 0) {
     $('pendingHint').textContent = 'طلبات قيد المراجعة: ' + data.pending + ' يومًا. لا تُخصم من الرصيد إلا بعد الاعتماد.';
@@ -195,8 +194,7 @@ function renderBalance(data) {
     showError('استهلكتِ كامل رصيد الإجازات المتاح لهذا العام. لا يمكن إرسال طلب جديد.');
   } else {
     hideError();
-    btn.disabled = false;
-    btn.textContent = 'إرسال طلب الإجازة';
+    updateSubmitState();
   }
 }
 function loadBalance() {
@@ -240,6 +238,38 @@ function selectedLeaveDays() {
   if (!a || !b || b < a || a.slice(0, 4) !== b.slice(0, 4)) return null;
   return countChargeableLeaveDays(a, b);
 }
+function updateBalanceBar() {
+  if (!balance) return;
+  const days = selectedLeaveDays();
+  const hasSelection = days !== null && days > 0;
+  const projectedRemaining = balance.remaining - (hasSelection ? days : 0);
+  const projectedCommitted = balance.committed + (hasSelection ? days : 0);
+  $('remaining').textContent = Math.max(0, projectedRemaining);
+  $('remainingLabel').textContent = hasSelection ? 'متبقي بعد الإجازة' : 'أيام متاحة';
+  $('progress').style.width = (balance.allowance
+    ? Math.min(100, projectedCommitted / balance.allowance * 100)
+    : 100) + '%';
+}
+function updateSubmitState() {
+  const fields = $('requestFields');
+  if (!balance || balance.remaining <= 0 || fields.disabled || loading) {
+    btn.disabled = true;
+    return;
+  }
+  const start = $('startDate').value;
+  const end = $('endDate').value;
+  const days = selectedLeaveDays();
+  const complete = !!(
+    employee.value && /^\\d{4}$/.test($('pin').value) &&
+    $('branch').value && $('shift').value &&
+    replacement.value && replacement.value !== employee.value &&
+    start && end && $('reason').value.trim() &&
+    days !== null && days > 0 && days <= balance.remaining &&
+    form.checkValidity()
+  );
+  btn.disabled = !complete;
+  btn.textContent = 'إرسال طلب الإجازة';
+}
 function updateBalanceBreakdown() {
   const panel = $('balanceBreakdown');
   const days = selectedLeaveDays();
@@ -254,6 +284,8 @@ function updateBalanceBreakdown() {
     ? 'الطلب يتجاوز رصيدك المتاح بمقدار ' + Math.abs(after) + ' يوم. قللي مدة الإجازة أو تواصلي مع الإدارة.'
     : 'بعد اعتماد الطلب، سيتبقى لكِ ' + after + ' يوم من إجمالي ' + balance.allowance + ' أيام. الطلبات قيد المراجعة لا تخصم من الرصيد، والخصم يتم بعد الاعتماد فقط.';
   panel.hidden = false;
+  updateBalanceBar();
+  updateSubmitState();
 }
 function updateDaysHint() {
   const a = $('startDate').value, b = $('endDate').value;
@@ -261,6 +293,8 @@ function updateDaysHint() {
   if (b < a) { $('daysHint').textContent = 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.'; return; }
   const days = countChargeableLeaveDays(a, b);
   $('daysHint').textContent = 'المدة المحتسبة: ' + days + ' يوم عمل — الجمعة غير محسوبة من الرصيد.' + (balance ? ' والمتاح لكِ ' + balance.remaining + ' يوم.' : '');
+  updateBalanceBar();
+  updateSubmitState();
 }
 function handleEmployeeSelectionChange() {
   hideError();
@@ -272,7 +306,7 @@ function handleEmployeeSelectionChange() {
   setRequestFieldsEnabled(false);
   $('balancePanel').hidden = true;
   $('balanceBreakdown').hidden = true;
-  $('remaining').textContent = '—'; $('used').textContent = '';
+  $('remaining').textContent = '—'; $('remainingLabel').textContent = ' أيام متاحة'; $('used').textContent = '';
   $('startDate').value = ''; $('endDate').value = '';
   $('daysHint').textContent = '';
   btn.disabled = true;
@@ -282,7 +316,10 @@ function handleEmployeeSelectionChange() {
 }
 employee.addEventListener('change', handleEmployeeSelectionChange);
 employee.addEventListener('input', handleEmployeeSelectionChange);
-['branch','shift','replacement','startDate','endDate','reason'].forEach(id => $(id).addEventListener('input', hideError));
+['branch','shift','replacement','startDate','endDate','reason'].forEach(id => {
+  $(id).addEventListener('input', () => { hideError(); updateSubmitState(); });
+  $(id).addEventListener('change', () => { hideError(); updateSubmitState(); });
+});
 $('pin').addEventListener('input', () => {
   hideError(); balance = null; $('balancePanel').hidden = true; btn.disabled = true;
   $('pinLoading').hidden = true;
@@ -317,11 +354,13 @@ function handleStartDateUpdate() {
   syncDateLimits('startDate');
   updateDaysHint();
   updateBalanceBreakdown();
+  updateSubmitState();
 }
 function handleEndDateUpdate() {
   syncDateLimits('endDate');
   updateDaysHint();
   updateBalanceBreakdown();
+  updateSubmitState();
 }
 $('startDate').addEventListener('input', handleStartDateUpdate);
 $('startDate').addEventListener('change', handleStartDateUpdate);
