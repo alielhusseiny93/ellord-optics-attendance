@@ -120,23 +120,37 @@ function fillRoster(names) {
   if (!activeNames.length) employee.add(new Option('لا توجد موظفات مفعّلات حاليًا', ''));
   updateReplacementOptions();
 }
+function normalizeStaffName(name) {
+  return String(name || '').normalize('NFC').replace(/[\\u0640\\s]+/g, '').trim();
+}
 function updateReplacementOptions() {
-  const selectedName = employee.value;
-  const previousReplacement = replacement.value;
-  replacement.replaceChildren(new Option(
+  const selectedName = normalizeStaffName(employee.value);
+  replacement.replaceChildren();
+
+  const placeholder = new Option(
     selectedName ? 'اختاري الموظفة البديلة' : 'اختاري اسم الموظفة أولًا',
     ''
-  ));
-  activeNames
-    .filter(name => name !== selectedName)
-    .forEach(name => replacement.add(new Option(name, name)));
-  replacement.disabled = !selectedName || activeNames.filter(name => name !== selectedName).length === 0;
-  if (previousReplacement && previousReplacement !== selectedName && activeNames.includes(previousReplacement)) {
-    replacement.value = previousReplacement;
+  );
+  replacement.add(placeholder);
+
+  const eligibleNames = activeNames.filter(name =>
+    normalizeStaffName(name) !== selectedName
+  );
+
+  eligibleNames.forEach(name => replacement.add(new Option(name, name)));
+
+  replacement.disabled = !selectedName || eligibleNames.length === 0;
+
+  if (selectedName && eligibleNames.length === 0) {
+    replacement.options[0].textContent = 'لا توجد موظفة بديلة متاحة';
   }
-  if (selectedName && replacement.options.length === 1) {
-    replacement.replaceChildren(new Option('لا توجد موظفة بديلة متاحة', ''));
-  }
+
+  // Defensive check: the selected employee must never exist in the substitute list.
+  Array.from(replacement.options).forEach(option => {
+    if (option.value && normalizeStaffName(option.value) === selectedName) {
+      option.remove();
+    }
+  });
 }
 function loadRoster() {
   jsonp('roster', {}, data => {
@@ -219,13 +233,18 @@ function updateDaysHint() {
   if (days <= 0) { $('daysHint').textContent = 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.'; return; }
   $('daysHint').textContent = 'مدة الطلب: ' + days + ' يومًا — شامل يوم البداية والنهاية.';
 }
-employee.addEventListener('change', () => {
-  hideError(); replacement.value = ''; updateReplacementOptions(); balance = null;
+function handleEmployeeSelectionChange() {
+  hideError();
+  replacement.value = '';
+  updateReplacementOptions();
+  balance = null;
   $('balancePanel').hidden = true;
   $('remaining').textContent = '—'; $('used').textContent = '';
   btn.disabled = true;
   if ($('pin').value.length === 4) loadBalance();
-});
+}
+employee.addEventListener('change', handleEmployeeSelectionChange);
+employee.addEventListener('input', handleEmployeeSelectionChange);
 ['branch','shift','replacement','startDate','endDate','reason'].forEach(id => $(id).addEventListener('input', hideError));
 $('pin').addEventListener('input', () => {
   hideError(); balance = null; $('balancePanel').hidden = true; btn.disabled = true;
